@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>APK Vault</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    min-height: 100vh;
+    background: linear-gradient(160deg, #0a0a0f 0%, #0d1117 40%, #101820 100%);
+    color: #e6edf3;
+    font-family: 'JetBrains Mono', monospace;
+    padding: 32px 16px;
+  }
+  .wrap { max-width: 640px; margin: 0 auto; }
+
+  /* Header */
+  .header { text-align: center; margin-bottom: 32px; }
+  .header-row { display: inline-flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+  .logo {
+    width: 44px; height: 44px; border-radius: 12px;
+    background: linear-gradient(135deg, #3fb950, #58a6ff);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px;
+  }
+  .header h1 {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 30px; font-weight: 700; letter-spacing: -0.5px;
+    background: linear-gradient(90deg, #58a6ff, #3fb950);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  .header p { color: #8b949e; font-size: 13px; }
+
+  /* Drop Zone */
+  .drop-zone {
+    border: 2px dashed #30363d; border-radius: 14px;
+    padding: 40px 24px; text-align: center;
+    cursor: pointer; background: rgba(22,27,34,0.6);
+    transition: border-color 0.2s, background 0.2s;
+    margin-bottom: 28px;
+  }
+  .drop-zone.over { border-color: #58a6ff; background: rgba(88,166,255,0.05); }
+  .drop-zone .arrow { font-size: 30px; margin-bottom: 8px; }
+  .drop-zone .hint { color: #8b949e; font-size: 14px; }
+  .drop-zone .hint span { color: #58a6ff; text-decoration: underline; }
+  .drop-zone .sub { color: #484f58; font-size: 11px; margin-top: 6px; }
+
+  /* Progress */
+  .progress-bar-wrap {
+    height: 6px; background: #21262d; border-radius: 3px;
+    margin-top: 12px; overflow: hidden; display: none;
+  }
+  .progress-bar-wrap.active { display: block; }
+  .progress-bar {
+    height: 100%; width: 0%; border-radius: 3px;
+    background: linear-gradient(90deg, #58a6ff, #3fb950);
+    transition: width 0.2s;
+  }
+  .upload-status { color: #58a6ff; font-size: 13px; margin-top: 6px; display: none; }
+  .upload-status.active { display: block; }
+
+  /* Cards */
+  .empty {
+    text-align: center; padding: 48px; color: #484f58;
+    border: 1px solid #21262d; border-radius: 14px;
+    background: rgba(22,27,34,0.4);
+  }
+  .empty .icon { font-size: 38px; margin-bottom: 8px; }
+  .list { display: flex; flex-direction: column; gap: 12px; }
+  .card {
+    background: rgba(22,27,34,0.8); border: 1px solid #21262d;
+    border-radius: 14px; padding: 16px 20px;
+    display: flex; align-items: center; gap: 14px;
+    transition: transform 0.2s, box-shadow 0.2s;
+    animation: fadeIn 0.3s ease-out both;
+  }
+  .card:hover { transform: translateY(-2px); box-shadow: 0 8px 32px rgba(88,166,255,0.08); }
+  .card-icon {
+    width: 44px; height: 44px; border-radius: 11px;
+    background: linear-gradient(135deg, #238636, #1a7f37);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px; flex-shrink: 0;
+  }
+  .card-info { flex: 1; min-width: 0; }
+  .card-info .name {
+    font-weight: 600; font-size: 14px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .card-info .meta { color: #8b949e; font-size: 11px; margin-top: 3px; }
+  .btn {
+    border: none; font-family: inherit; cursor: pointer;
+    padding: 9px 15px; border-radius: 9px; font-size: 12px;
+    font-weight: 600; flex-shrink: 0; transition: all 0.15s;
+  }
+  .btn:active { transform: scale(0.96); }
+  .btn-dl { background: linear-gradient(135deg, #238636, #2ea043); color: #fff; }
+  .btn-del { background: transparent; color: #f85149; border: 1px solid #f8514933; }
+
+  /* Toast */
+  .toast {
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+    padding: 10px 22px; border-radius: 9px; font-size: 13px;
+    font-weight: 500; color: #fff; box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+    animation: fadeIn 0.25s ease-out;
+    z-index: 999;
+  }
+  .toast.success { background: #238636; }
+  .toast.error { background: #f85149; }
+
+  @keyframes fadeIn { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+
+  input[type="file"] { display: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="header">
+    <div class="header-row">
+      <div class="logo">📦</div>
+      <h1>APK Vault</h1>
+    </div>
+    <p>Upload, manage & distribute your APKs — no size limit</p>
+  </div>
+
+  <div class="drop-zone" id="dropZone">
+    <div class="arrow">⬆</div>
+    <div class="hint">Drop .apk here or <span>browse</span></div>
+    <div class="sub">No file size limit</div>
+    <div class="progress-bar-wrap" id="progressWrap"><div class="progress-bar" id="progressBar"></div></div>
+    <div class="upload-status" id="uploadStatus"></div>
+  </div>
+  <input type="file" id="fileInput" accept=".apk">
+
+  <div id="list"></div>
+</div>
+
+<script>
+const dropZone = document.getElementById("dropZone");
+const fileInput = document.getElementById("fileInput");
+const listEl = document.getElementById("list");
+const progressWrap = document.getElementById("progressWrap");
+const progressBar = document.getElementById("progressBar");
+const uploadStatus = document.getElementById("uploadStatus");
+
+let apks = [];
+
+dropZone.addEventListener("click", () => fileInput.click());
+dropZone.addEventListener("dragover", e => { e.preventDefault(); dropZone.classList.add("over"); });
+dropZone.addEventListener("dragleave", () => dropZone.classList.remove("over"));
+dropZone.addEventListener("drop", e => {
+  e.preventDefault(); dropZone.classList.remove("over");
+  const f = e.dataTransfer?.files?.[0];
+  if (f) uploadFile(f);
+});
+fileInput.addEventListener("change", e => {
+  if (e.target.files[0]) uploadFile(e.target.files[0]);
+  e.target.value = "";
+});
+
+function toast(msg, type = "success") {
+  const d = document.createElement("div");
+  d.className = "toast " + type;
+  d.textContent = msg;
+  document.body.appendChild(d);
+  setTimeout(() => d.remove(), 3000);
+}
+
+function formatSize(b) {
+  if (b < 1024) return b + " B";
+  if (b < 1048576) return (b / 1024).toFixed(1) + " KB";
+  return (b / 1048576).toFixed(1) + " MB";
+}
+
+function formatDate(ts) {
+  return new Date(ts).toLocaleDateString("en-GB", {
+    day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit"
+  });
+}
+
+function render() {
+  if (!apks.length) {
+    listEl.innerHTML = '<div class="empty"><div class="icon">📭</div><p>No APKs yet. Upload one above.</p></div>';
+    return;
+  }
+  listEl.innerHTML = '<div class="list">' + apks.map(a => `
+    <div class="card">
+      <div class="card-icon">🤖</div>
+      <div class="card-info">
+        <div class="name">${esc(a.name)}</div>
+        <div class="meta">${formatSize(a.size)} · ${formatDate(a.uploadedAt)}</div>
+      </div>
+      <button class="btn btn-dl" onclick="dl('${a.id}','${esc(a.name)}')">↓ Get</button>
+      <button class="btn btn-del" onclick="del('${a.id}','${esc(a.name)}')">✕</button>
+    </div>
+  `).join("") + '</div>';
+}
+
+function esc(s) { return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;"); }
+
+async function loadApks() {
+  try {
+    const r = await fetch("/api/apks");
+    apks = await r.json();
+  } catch { apks = []; }
+  render();
+}
+
+function uploadFile(file) {
+  if (!file.name.toLowerCase().endsWith(".apk")) { toast("Only .apk files", "error"); return; }
+
+  const fd = new FormData();
+  fd.append("apk", file);
+
+  const xhr = new XMLHttpRequest();
+  progressWrap.classList.add("active");
+  uploadStatus.classList.add("active");
+  progressBar.style.width = "0%";
+  uploadStatus.textContent = "Uploading...";
+
+  xhr.upload.onprogress = e => {
+    if (e.lengthComputable) {
+      const pct = Math.round((e.loaded / e.total) * 100);
+      progressBar.style.width = pct + "%";
+      uploadStatus.textContent = `Uploading... ${pct}% (${formatSize(e.loaded)} / ${formatSize(e.total)})`;
+    }
+  };
+
+  xhr.onload = () => {
+    progressWrap.classList.remove("active");
+    uploadStatus.classList.remove("active");
+    if (xhr.status === 200) {
+      const entry = JSON.parse(xhr.responseText);
+      apks.unshift(entry);
+      render();
+      toast(file.name + " uploaded!");
+    } else {
+      toast("Upload failed", "error");
+    }
+  };
+
+  xhr.onerror = () => {
+    progressWrap.classList.remove("active");
+    uploadStatus.classList.remove("active");
+    toast("Upload failed", "error");
+  };
+
+  xhr.open("POST", "/api/upload");
+  xhr.send(fd);
+}
+
+function dl(id, name) {
+  window.location.href = "/api/download/" + id;
+}
+
+async function del(id, name) {
+  if (!confirm("Delete " + name + "?")) return;
+  try {
+    await fetch("/api/apks/" + id, { method: "DELETE" });
+    apks = apks.filter(a => a.id !== id);
+    render();
+    toast(name + " deleted");
+  } catch { toast("Delete failed", "error"); }
+}
+
+loadApks();
+</script>
+</body>
+</html>
